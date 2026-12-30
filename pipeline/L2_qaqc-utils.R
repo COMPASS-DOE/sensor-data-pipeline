@@ -2,14 +2,12 @@
 # Utility functions, and test code, used exclusively by L2.qmd
 # BBL May 2025
 
+library(dplyr)
 library(testthat)
 
 
 # Aggregate (average) the data for each timestep, computing `n` and `n_drop`
-# I have been trying not to use dplyr, a heavyweight and ever-changing
-# dependency, but all the base R solutions for this step are slow and
-# we are short on time
-library(dplyr)
+# This is a fundamental difference between L2 and L1
 L2_aggregate <- function(x) {
     x <- x %>% group_by(Site, Plot, TIMESTAMP, Instrument, Instrument_ID,
                   Sensor_ID, Location, research_name)
@@ -70,19 +68,6 @@ L2_complete <- function(x) {
                  nesting(Site, Plot, Instrument, Instrument_ID, Sensor_ID, Location, research_name),
                  fill = list(Value = NA, N_avg = 0, N_drop = 0))
     })
-    do.call("rbind", y)
+    bind_rows(y)
 }
 
-# Linear interpolate small gaps in the L2 data, up to size 'maxgap'
-# We do each plot, instrument, and sensor separately
-L2_linear_interp <- function(x, maxgap) {
-    # split() chokes on NAs in grouping variables
-    x <- replace_na(x, list(Instrument = "", Instrument_ID = "", Sensor_ID = ""))
-    x_split <- split(x, ~Site + Plot + Instrument + Instrument_ID + Sensor_ID)
-    y <- lapply(x_split, function(z) {
-        z <- z[order(z$TIMESTAMP),]
-        z$Value <- zoo::na.approx(z$Value, maxgap = maxgap, na.rm = FALSE)
-        z
-    })
-    do.call("rbind", y)
-}

@@ -25,19 +25,19 @@ editor: visual
 
 This script is an intermediate step between L1 and L2. It
 
--   Reads in the L1 data files one by one
+- Reads in the L1 data files one by one
 
--   Drops NA data rows (although there shouldn't be any)
+- Drops NA data rows (although there shouldn't be any)
 
--   Drops flagged data: `F_OOB`, `F_OOS`, outliers `F_MAD`
+- Drops flagged data: `F_OOB`, `F_OOS`, outliers `F_MAD`
 
--   Averages to `r params$timestamp_round`, logging N_avg and N_drop
+- Averages to `r params$timestamp_round`, logging N_avg and N_drop
 
--   Completes data for entire year, ensuring continuous time series
+- Completes data for entire year, ensuring continuous time series
 
--   Interpolates short data gaps
+- Interpolates short data gaps
 
--   Writes L2_qaqc files
+- Writes L2_qaqc files
 
 ## Initializing
 
@@ -49,6 +49,7 @@ library(readr)
 library(lubridate)
 library(zoo)
 library(ggplot2)
+library(dplyr)
 
 # Construct our list of L1 files to process and output location
 L1 <- file.path(params$DATA_ROOT, params$L1)
@@ -145,9 +146,14 @@ f <- function(fn, out_dir) {
             stop("Invalid max_gap_fill entry for ", rn)
         }
         maxgap <- od_period / data_period # e.g., 1 hour / 15 min = 4
-        na_vals <- is.na(dat_complete$Value)
         message("\tGap-filling data with maxgap = ", maxgap)
-        dat_interped <- L2_linear_interp(dat_complete, maxgap = maxgap)
+        na_vals <- is.na(dat_complete$Value)
+        dat_complete |>
+            arrange(TIMESTAMP) |>
+            group_by(Instrument, Instrument_ID, Sensor_ID) |>
+            mutate(Value = zoo::na.approx(Value, maxgap = maxgap, na.rm = FALSE)) -> 
+            dat_interped
+            
         new_na_vals <- is.na(dat_interped$Value)
         message("\t\tStarted with ", sum(na_vals), 
                 " missing values...now ", sum(new_na_vals))
@@ -193,7 +199,7 @@ if(errors) {
 ```
 
 ```{r summary_table}
-out_df <- do.call("rbind", out)
+out_df <- bind_rows(out)
 knitr::kable(out_df[-1]) # don't show filename
 ```
 
@@ -204,4 +210,3 @@ Git commit `r GIT_COMMIT`.
 ```{r reproducibility}
 sessionInfo()
 ```
-

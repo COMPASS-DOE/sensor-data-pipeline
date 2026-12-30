@@ -24,6 +24,7 @@ params:
   L2_METADATA: "L2_metadata/"
   DERIVED_VARS_TABLE: "derived_variables.csv"
   L2_DATA_TIMEZONE: "Etc/GMT+5"
+  ON_GITHUB: false
   CODE_EXAMPLES: "code_examples_L2/"
   write_plots: true
   logfile: ""
@@ -220,27 +221,26 @@ smry$N_vals_gf <- smry$N_vals <- 0
 ftp_table$N_vals <- NA
 ftp_table$N_vals_gf <- NA
 
+# The MAC step is very slow; only process a few rows if running on GitHub
+if(params$ON_GITHUB & nrow(site_rn_table) > 10) {
+   site_rn_table <- site_rn_table[1:10,] 
+} 
+
 for(i in seq_len(nrow(site_rn_table))) {
     si <- site_rn_table$site[i]
     pl <- site_rn_table$plot[i]
     rn <- site_rn_table$research_name[i]
     do_mac <- qaqct$do_MAC[match(rn, qaqct$variable)]
-    if(is.na(do_mac)) stop("do_MAC is NA for ", rn)
+    if(is.na(do_mac)) stop("do_MAC is NA for ", rn, " (in qaqc_table.csv)")
     message("Processing ", si, " ", pl, " ", rn, " do_mac=", do_mac)
-
+    
     # Identify files for this site, plot, and research name, and read
     these_files <- subset(ftp_table, site == si & plot == pl & research_name == rn)
     if(nrow(these_files) == 0) stop("No files! This shouldn't happen")
     smry$Files[i] <- nrow(these_files)
     
     file_data <- lapply(these_files$file, function(f) {
-        if(grepl("parquet$", f)) {
-            x <- read_parquet(f)
-        } else if(grepl("csv$", f)) {
-            x <- read_csv(f, col_types = "Tcccccccdii")
-        } else {
-            stop("Don't know how to read this format")
-        }
+        x <- read_parquet(f)
         
         x$month <- month(x$TIMESTAMP)
         x$mday <- mday(x$TIMESTAMP)
@@ -255,7 +255,7 @@ for(i in seq_len(nrow(site_rn_table))) {
         message("\tNo non-NA numeric data in this file! Moving on")
         next
     }
-
+    
     if(do_mac) {
         message("\tComputing MAC...")
         smry$N_vals[i] <- sum(!is.na(all_data$Value))
@@ -263,61 +263,54 @@ for(i in seq_len(nrow(site_rn_table))) {
         smry$Dates[i] <- paste(format(min(all_data$TIMESTAMP), format = "%Y%m"),
                                format(max(all_data$TIMESTAMP), format = "%Y%m"),
                                sep = "-")
-        all_data %>% group_by(month, mday, hour, minute) %>% 
+        all_data %>% 
+            group_by(month, mday, hour, minute) %>% 
             summarise(mac = mean(Value, na.rm = TRUE), .groups = "drop") %>% 
             filter(!is.nan(mac)) ->
             mac
     }
     
-    # For each file's data, compute mac column and write out
+    # For each file's data, compute Value_MAC column and write out
     for(j in seq_len(nrow(these_files))) {
         dat <- file_data[[j]]
         if(do_mac) {
-          oldrows <- nrow(dat)
-          dat <- left_join(dat, mac, by = c("month", "mday", "hour", "minute"))
-          stopifnot(nrow(dat) == oldrows) # sanity check
-
-        # Call gap-filling routine for each Instrument_ID and Sensor_ID
-        # split doesn't work with NA values (???) so replace those...
-        dat <- replace_na(dat, list(Instrument_ID = "", Sensor_ID = ""))
-        # ...then split and apply
-        dat_split <- split(dat, ~ Instrument_ID + Sensor_ID, drop = TRUE)
-        dat_gf_list <- lapply(dat_split, function(x) {
-            if(nrow(x) == 0) {
-                stop("This isn't good; in ", paste(i, j, si, pl, rn))
+            dat |> 
+                # join mac data to this file's data, ensuring only one match per row
+                left_join(mac, 
+                          by = c("month", "mday", "hour", "minute"),
+                          relationship = "many-to-one") |> 
+                # call gap-filling routine for each Instrument_ID and Sensor_ID
+                arrange(TIMESTAMP) |> 
+                group_by(Instrument_ID, Sensor_ID) |> 
+                mutate(Value_MAC = fill_all_gaps(Value, mac)) ->
+                dat_gf
+            
+            # Transfer good values into gap-fill column
+            nagf <- is.na(dat_gf$Value_MAC)
+            dat_gf$Value_MAC[nagf] <- dat_gf$Value[nagf]
+            
+            # MAC values are not allowed to drift outside of
+            # the limits defined in variables_metadata.csv
+            rni <- which(rn == vmd_combined$research_name)
+            if(length(rni) == 1) { # i.e., if research name exists in table
+                lb <- vmd_combined$low_bound[rni]
+                if(!is.na(lb)) { # if a low bound is defined, truncate to it
+                    dat_gf$Value_MAC[dat_gf$Value_MAC < lb] <- lb
+                }
+                hb <- vmd_combined$high_bound[rni]
+                if(!is.na(hb)) { # if a high bound is defined, truncate to it
+                    dat_gf$Value_MAC[dat_gf$Value_MAC > hb] <- hb
+                }
             }
-            x <- x[order(x$TIMESTAMP),]
-            x$Value_MAC <- fill_all_gaps(x$Value, x$mac)
-            x
-        })
-        dat_gf <- bind_rows(dat_gf_list)
-        rownames(dat_gf) <- NULL
-        # Transfer good values into gap-fill column
-        nagf <- is.na(dat_gf$Value_MAC)
-        dat_gf$Value_MAC[nagf] <- dat_gf$Value[nagf]
-        
-        # MAC values are not allowed to drift outside of
-        # the limits defined in variables_metadata.csv
-        rni <- which(rn == vmd_combined$research_name)
-        if(length(rni) == 1) { # i.e., if research name exists in table
-            lb <- vmd_combined$low_bound[rni]
-            if(!is.na(lb)) { # if a low bound is defined, truncate to it
-                dat_gf$Value_MAC[dat_gf$Value_MAC < lb] <- lb
-            }
-            hb <- vmd_combined$high_bound[rni]
-            if(!is.na(hb)) { # if a high bound is defined, truncate to it
-                dat_gf$Value_MAC[dat_gf$Value_MAC > hb] <- hb
-            }
-        }
-        
-        message("\tMAC'd ", 
-                sum(is.na(dat_gf$Value)) - sum(is.na(dat_gf$Value_MAC)),
-                " values in ", these_files$filename[j])
-        # Update the summary and files-to-process tables
-        f <- which(these_files$filename[j] == ftp_table$filename)
-        ftp_table$N_vals[f] <- sum(!is.na(dat_gf$Value))
-        ftp_table$N_vals_gf[f] <- sum(!is.na(dat_gf$Value_MAC))
-        smry$N_vals_gf[i] <- smry$N_vals_gf[i] + sum(!is.na(dat_gf$Value_MAC))
+            
+            message("\tMAC'd ", 
+                    sum(is.na(dat_gf$Value)) - sum(is.na(dat_gf$Value_MAC)),
+                    " values in ", these_files$filename[j])
+            # Update the summary and files-to-process tables
+            f <- which(these_files$filename[j] == ftp_table$filename)
+            ftp_table$N_vals[f] <- sum(!is.na(dat_gf$Value))
+            ftp_table$N_vals_gf[f] <- sum(!is.na(dat_gf$Value_MAC))
+            smry$N_vals_gf[i] <- smry$N_vals_gf[i] + sum(!is.na(dat_gf$Value_MAC))
         } else {
             dat_gf <- dat
             dat_gf$Value_MAC <- NA
@@ -326,7 +319,7 @@ for(i in seq_len(nrow(site_rn_table))) {
         
         # Clean up and check that the data frame has correct columns
         dat_gf <- check_drop_sort_columns(dat_gf, column_md, params$METADATA_COLUMNS_TABLE)
-
+        
         # Ensure that the timestamp column is in correct time zone
         dat_gf$TIMESTAMP <- force_tz(dat_gf$TIMESTAMP, tzone = params$L2_DATA_TIMEZONE)
         
@@ -339,7 +332,6 @@ for(i in seq_len(nrow(site_rn_table))) {
                          version = params$L2_VERSION,
                          write_plots = WRITE_PLOTS) 
     }
-    
 }
 ```
 

@@ -12,21 +12,36 @@ jobs:
     name: Build and run workflow
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    container:
+      image: rocker/tidyverse:4.6.1
+    permissions:
+      contents: write
+
     steps:
-      - uses: actions/checkout@v3
-      - uses: r-lib/actions/setup-r@v2
-      - uses: r-lib/actions/setup-pandoc@v2
-      - uses: quarto-dev/quarto-actions/setup@v2
+      - name: Tweak docker image environment
+        run: |
+          git config --system --add safe.directory '*'
+          export CI="true"
+
+      - name: Check out repo
+        uses: actions/checkout@v6
+
+      - name: Set up pandoc
+        uses: r-lib/actions/setup-pandoc@v2
+
+      - name: Install curl and jq (needed for Quarto install)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl jq
+
+      - name: Set up Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           packages:
             any::quarto
-            any::tidyr
-            any::dplyr
             any::arrow
-            any::readr
-            any::lubridate
-            any::ggplot2
             any::testthat
             any::zoo
             any::remotes

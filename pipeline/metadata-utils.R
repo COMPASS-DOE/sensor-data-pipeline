@@ -57,7 +57,7 @@ combine_variable_metadata <- function(var_md, derived_vars) {
     var_md <- var_md[our_columns]
     derived_vars$low_bound <- derived_vars$high_bound <- NA
     derived_vars$Type <- "DRV"
-    rbind(var_md, derived_vars[our_columns])
+    bind_rows(var_md, derived_vars[our_columns])
 }
 
 # Format the variable metadata for insertion into documentation
@@ -131,5 +131,5 @@ check_drop_sort_columns <- function(dat, column_md, column_metadata_file) {
     # ...order and remove columns not in the metadata...
     dat <- dat[column_md$Column]
     # ...and sort rows
-    dat[order(dat$TIMESTAMP),]
+    dat |> arrange(TIMESTAMP)
 }
