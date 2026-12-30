@@ -18,10 +18,12 @@ jobs:
       contents: write
 
     steps:
-      - run: git config --system --add safe.directory '*'
-      - run: export CI="true"
+      - name: Tweak docker image environment
+        run: |
+          git config --system --add safe.directory '*'
+          export CI="true"
 
-      - name: Checkout repo
+      - name: Check out repo
         uses: actions/checkout@v6
 
       - name: Set up pandoc
