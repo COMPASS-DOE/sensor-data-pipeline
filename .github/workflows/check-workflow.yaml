@@ -24,7 +24,14 @@ jobs:
       - name: Set up pandoc
         uses: r-lib/actions/setup-pandoc@v2
 
-      - uses: quarto-dev/quarto-actions/setup@v2
+      - name: Install curl and jq (needed for Quarto install)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl jq
+
+      - name: Set up Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           packages:
