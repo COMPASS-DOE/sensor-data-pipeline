@@ -25,19 +25,19 @@ editor: visual
 
 This script is an intermediate step between L1 and L2. It
 
--   Reads in the L1 data files one by one
+- Reads in the L1 data files one by one
 
--   Drops NA data rows (although there shouldn't be any)
+- Drops NA data rows (although there shouldn't be any)
 
--   Drops flagged data: `F_OOB`, `F_OOS`, outliers `F_MAD`
+- Drops flagged data: `F_OOB`, `F_OOS`, outliers `F_MAD`
 
--   Averages to `r params$timestamp_round`, logging N_avg and N_drop
+- Averages to `r params$timestamp_round`, logging N_avg and N_drop
 
--   Completes data for entire year, ensuring continuous time series
+- Completes data for entire year, ensuring continuous time series
 
--   Interpolates short data gaps
+- Interpolates short data gaps
 
--   Writes L2_qaqc files
+- Writes L2_qaqc files
 
 ## Initializing
 
@@ -204,4 +204,3 @@ Git commit `r GIT_COMMIT`.
 ```{r reproducibility}
 sessionInfo()
 ```
-
