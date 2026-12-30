@@ -16,9 +16,14 @@ jobs:
       image: rocker/tidyverse:4.6.1
     permissions:
       contents: write
+
     steps:
-      - uses: actions/checkout@v6
-      - uses: r-lib/actions/setup-pandoc@v2
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Set up pandoc
+        uses: r-lib/actions/setup-pandoc@v2
+
       - uses: quarto-dev/quarto-actions/setup@v2
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
