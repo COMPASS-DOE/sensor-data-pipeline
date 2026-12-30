@@ -24,6 +24,7 @@ params:
   L2_METADATA: "L2_metadata/"
   DERIVED_VARS_TABLE: "derived_variables.csv"
   L2_DATA_TIMEZONE: "Etc/GMT+5"
+  ON_GITHUB: false
   CODE_EXAMPLES: "code_examples_L2/"
   write_plots: true
   logfile: ""
@@ -221,8 +222,7 @@ ftp_table$N_vals <- NA
 ftp_table$N_vals_gf <- NA
 
 # The MAC step is very slow; only process a few rows if running on GitHub
-ON_GITHUB <- Sys.getenv("CI") == "true"
-if(ON_GITHUB & nrow(site_rn_table) > 10) {
+if(params$ON_GITHUB & nrow(site_rn_table) > 10) {
    site_rn_table <- site_rn_table[1:10,] 
 } 
 
