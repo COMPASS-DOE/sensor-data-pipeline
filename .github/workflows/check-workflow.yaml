@@ -19,6 +19,7 @@ jobs:
 
     steps:
       - run: git config --system --add safe.directory '*'
+      - run: export CI="true"
 
       - name: Checkout repo
         uses: actions/checkout@v6
