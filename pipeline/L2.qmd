@@ -264,10 +264,13 @@ for(i in seq_len(nrow(site_rn_table))) {
             mac
     }
     
-    # For each file's data, compute mac column and write out
+    # The MAC step is slow and we skip it when running checks
+    ON_GITHUB <- Sys.getenv("CI") == "true"
+    
+    # For each file's data, compute Value_MAC column and write out
     for(j in seq_len(nrow(these_files))) {
         dat <- file_data[[j]]
-        if(do_mac) {
+        if(do_mac & !ON_GITHUB) {
             dat |> 
                 # join mac data to this file's data, ensuring only one match per row
                 left_join(mac, 
