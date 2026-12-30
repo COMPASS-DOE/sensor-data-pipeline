@@ -49,6 +49,7 @@ library(readr)
 library(lubridate)
 library(zoo)
 library(ggplot2)
+library(dplyr)
 
 # Construct our list of L1 files to process and output location
 L1 <- file.path(params$DATA_ROOT, params$L1)
@@ -145,11 +146,15 @@ f <- function(fn, out_dir) {
             stop("Invalid max_gap_fill entry for ", rn)
         }
         maxgap <- od_period / data_period # e.g., 1 hour / 15 min = 4
-        na_vals <- is.na(dat_complete$Value)
         message("\tGap-filling data with maxgap = ", maxgap)
-        dat_interped <- L2_linear_interp(dat_complete, maxgap = maxgap)
+        na_vals <- is.na(dat_complete$Value)
+        dat_complete |>
+            arrange(TIMESTAMP) |>
+            group_by(Instrument, Instrument_ID, Sensor_ID) |>
+            mutate(Value = zoo::na.approx(Value, maxgap = maxgap, na.rm = FALSE)) -> 
+            dat_interped
+            
         new_na_vals <- is.na(dat_interped$Value)
-        message("\t\tStarted with ", sum(na_vals), 
                 " missing values...now ", sum(new_na_vals))
         smry$Filled <- sum(na_vals & !new_na_vals)
     } else {
