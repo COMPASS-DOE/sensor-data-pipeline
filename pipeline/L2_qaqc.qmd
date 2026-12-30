@@ -155,6 +155,7 @@ f <- function(fn, out_dir) {
             dat_interped
             
         new_na_vals <- is.na(dat_interped$Value)
+        message("\t\tStarted with ", sum(na_vals), 
                 " missing values...now ", sum(new_na_vals))
         smry$Filled <- sum(na_vals & !new_na_vals)
     } else {
@@ -198,7 +199,7 @@ if(errors) {
 ```
 
 ```{r summary_table}
-out_df <- do.call("rbind", out)
+out_df <- bind_rows(out)
 knitr::kable(out_df[-1]) # don't show filename
 ```
 

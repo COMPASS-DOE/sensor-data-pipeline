@@ -2,6 +2,7 @@
 
 library(lubridate)
 library(readr)
+library(dplyr)
 
 # Constants used in this file and elsewhere in the system
 GIT_COMMIT <- substr(system("git rev-parse HEAD", intern = TRUE), 1, 7)
@@ -67,7 +68,7 @@ read_csv_group <- function(files, col_types = NULL, quiet = FALSE, ...) {
         x
     }
     # Read all files, bind data frames, and return
-    dat <- do.call("rbind", lapply(files, readf, quiet, ...))
+    dat <- bind_rows(lapply(files, readf, quiet, ...))
     options(warn = oldwarn)
     dat
 }
