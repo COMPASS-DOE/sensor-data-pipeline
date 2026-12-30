@@ -17,6 +17,9 @@ if(!any(grepl("clean", git_status))) {
    stop("Repository is not clean! Can't proceed to a release")
 }
 
+ON_GITHUB <- Sys.getenv("CI") == "true"
+message("Sys.getenv=", Sys.getenv("CI"), " so ON_GITHUB=", ON_GITHUB)
+
 source("helpers.R")
 
 # Settings ----------------------------------------------------
