@@ -28,11 +28,11 @@ RELEASE_DATE <- "2025-07-10"
 # outputs should always be in STANDARD time
 # See https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
 L1_DATA_TZ <- "Etc/GMT+5"
-ON_GITHUB <- Sys.getenv("CI") == "true"
 
 # GitHub Actions settings -------------------------------------
 
-if(Sys.getenv("CI") == "true") {
+ON_GITHUB <- Sys.getenv("CI") == "true"
+if(ON_GITHUB) {
     ROOT <- "./data_TEST"
 }
 
