@@ -239,7 +239,7 @@ Time writing = `r time_writing` (`r round(time_writing / time_total * 100, 0)`%)
 Total time = `r time_total`
 
 ```{r summary_table}
-knitr::kable(bind_rows(out_df))
+knitr::kable(bind_rows(out))
 ```
 
 ## Reproducibility
