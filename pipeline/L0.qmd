@@ -26,19 +26,21 @@ editor: visual
 
 This script
 
--   Reads in the raw data files one by one
+- Reads in the raw data files one by one
 
--   By default skip a raw file if a corresponding L0 file already exists
+- By default skip a raw file if a corresponding L0 file already exists
 
--   Checks whether the file is on a 'removal list', and/or whether it should be replaced by an edited (corrected) version
+- Checks whether the file is on a 'removal list'
 
--   Extracts `Logger` and `Table` information from the header and adds them as columns
+- Checks whether the file should be replaced by an edited (corrected) version
 
--   Reshapes from wide to long; only `Logger`, `Table`, and `TIMESTAMP` don't get reshaped
+- Extracts `Logger` and `Table` information from the header and adds them as columns
 
--   Adds a source file ID (using `digest::digest()` )
+- Reshapes from wide to long; only `Logger`, `Table`, and `TIMESTAMP` don't get reshaped
 
--   Writes as CSV files with raw file hash info in filename
+- Adds a source file ID (using `digest::digest()` )
+
+- Writes as CSV files with raw file hash info in filename
 
 ## Initializing
 
@@ -53,14 +55,17 @@ edit_list <- list.files(file.path(raw_root, params$RAW_EDITED), pattern = "dat$"
 
 library(tidyr)
 library(readr)
+library(dplyr)
 
 # Warnings are not allowed here, as this usually means a file
 # problem that we want to fix immediately
 oldwarn <- options()$warn
 options(warn = 2)
 
-files_to_process <- list.files(RAW, pattern = "*.dat$", 
-                               full.names = TRUE, recursive = TRUE)
+files_to_process <- list.files(RAW, 
+                               pattern = "*.dat$", 
+                               full.names = TRUE,
+                               recursive = TRUE)
 
 source("helpers.R")
 source("L0-utils.R")
@@ -234,8 +239,7 @@ Time writing = `r time_writing` (`r round(time_writing / time_total * 100, 0)`%)
 Total time = `r time_total`
 
 ```{r summary_table}
-out_df <- do.call("rbind", out)
-knitr::kable(out_df)
+knitr::kable(bind_rows(out_df))
 ```
 
 ## Reproducibility
